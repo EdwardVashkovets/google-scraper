@@ -1,0 +1,55 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Role is stored as a string ("CUSTOMER" | "DEVELOPER" | "ADMIN").
+// SQLite does not support native enums; the app layer + Zod enforce the set.
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  password  String
+  role      String   @default("CUSTOMER")
+  createdAt DateTime @default(now())
+
+  // Customer fields
+  company   String?
+  // Developer fields
+  title     String?   // e.g. "Full-Stack Developer"
+  bio       String?
+  skills    String?   // comma-separated
+  hourly    Int?      // hourly rate CAD
+  approved  Boolean   @default(false) // dev application accepted (counts toward max 5)
+
+  subscription Subscription?
+  projects     Project[]
+}
+
+model Subscription {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan      String   @default("none") // none | pro
+  status    String   @default("inactive") // inactive | active | canceled
+  startedAt DateTime?
+  expiresAt DateTime?
+}
+
+// A customer-posted project / job lead. Developers can only view full
+// contact details when they have an active subscription.
+model Project {
+  id          String   @id @default(cuid())
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title       String
+  description String
+  budget      Int      // CAD
+  contactEmail String
+  createdAt   DateTime @default(now())
+}
